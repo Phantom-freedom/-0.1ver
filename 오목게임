@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>OMOK MASTERS : PRESTIGE REFORM</title>
+    <style>
+        :root {
+            --primary: #00f2fe; --gold: #ffd700; --glass: rgba(255, 255, 255, 0.1);
+            --glass-border: rgba(255, 255, 255, 0.2); --bg: #0f172a; 
+            --legendary: #ff00ff; --epic: #ffd700; --rare: #00f2fe; --normal: #94a3b8;
+        }
+        .dark-mode { --bg: #020617; }
+        
+        body {
+            margin: 0; padding: 0; background: var(--bg); color: white; 
+            font-family: 'Pretendard', sans-serif; display: flex; flex-direction: column; align-items: center; min-height: 100vh; overflow-x: hidden;
+        }
+
+        .glass { background: var(--glass); backdrop-filter: blur(25px); border: 1px solid var(--glass-border); border-radius: 20px; }
+        .header { width: 92%; max-width: 500px; padding: 15px; margin-top: 15px; display: flex; justify-content: space-between; align-items: center; }
+        .tier-badge-container { display: flex; align-items: center; gap: 12px; }
+        .tier-icon {
+            width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+            font-weight: 900; font-size: 1.2rem; transform: rotate(45deg); border: 2px solid rgba(255,255,255,0.4);
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        .tier-icon span { transform: rotate(-45deg); }
+
+        .nav-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 92%; max-width: 500px; margin: 10px 0; }
+        .btn-style { padding: 10px 0; border: none; border-radius: 12px; background: var(--glass); color: white; font-size: 0.75rem; cursor: pointer; transition: 0.2s; border: 1px solid var(--glass-border); }
+        .btn-style.active { background: var(--primary); color: #000; font-weight: bold; box-shadow: 0 0 15px var(--primary); }
+
+        .board-container { position: relative; padding: 12px; background: #1e293b; border-radius: 16px; box-shadow: 0 25px 50px rgba(0,0,0,0.5); }
+        canvas { display: block; border-radius: 8px; cursor: crosshair; touch-action: none; }
+
+        #item-zone { display: none; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 92%; max-width: 500px; margin-top: 10px; }
+        .item-btn { background: linear-gradient(to bottom, #334155, #0f172a); border: 1px solid var(--primary); border-radius: 10px; padding: 8px 0; color: white; font-size: 0.7rem; cursor: pointer; }
+
+        #custom-zone { display: none; width: 92%; max-width: 500px; margin-bottom: 10px; background: var(--glass); padding: 10px; border-radius: 12px; font-size: 0.8rem; }
+        .setting-row { display: flex; justify-content: space-between; align-items: center; margin: 5px 0; }
+
+        .modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 15px; }
+        .skin-card {
+            background: rgba(255,255,255,0.05); border-radius: 15px; padding: 15px; text-align: center;
+            border: 1px solid var(--glass-border); transition: 0.3s; position: relative; overflow: hidden;
+        }
+        .skin-card:hover { transform: translateY(-3px); background: rgba(255,255,255,0.1); }
+        .skin-card .grade-tag { font-size: 0.6rem; font-weight: bold; padding: 2px 6px; border-radius: 4px; position: absolute; top: 8px; left: 8px; z-index: 10; }
+        .tag-legendary { background: var(--legendary); color: white; }
+        .tag-epic { background: var(--epic); color: black; }
+        .tag-rare { background: var(--rare); color: black; }
+        .tag-normal { background: var(--normal); color: white; }
+        .skin-preview { width: 40px; height: 40px; margin: 10px auto; border-radius: 8px; border: 2px solid rgba(255,255,255,0.2); }
+
+        .modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 5000; width: 88%; max-width: 420px; padding: 25px; max-height: 80vh; overflow-y: auto; border-radius: 24px; box-shadow: 0 0 40px rgba(0,0,0,0.8); }
+        .overlay { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:4999; backdrop-filter: blur(8px); }
+    </style>
+</head>
+<body>
+
+<div class="header glass">
+    <div class="tier-badge-container">
+        <div id="t-icon" class="tier-icon"><span>U</span></div>
+        <div>
+            <div id="t-name" style="font-weight: 800; font-size: 1rem; letter-spacing: 1px;">UNRANKED</div>
+            <div style="font-size: 0.75rem; opacity: 0.6;">LV.<span id="lv-txt">1</span> | <span id="lp-txt">0</span> LP</div>
+        </div>
+    </div>
+    <div style="text-align: right;">
+        <div style="color:var(--gold); font-weight: bold; font-size: 1.1rem;">💎 <span id="perm-gold">500</span></div>
+        <div id="item-coin-ui" style="display:none; color:var(--primary); font-size: 0.8rem;">💰 <span id="temp-gold">0</span></div>
+    </div>
+</div>
+
+<div class="nav-grid">
+    <button class="btn-style active" onclick="setMode('normal', this)">일반전</button>
+    <button class="btn-style" onclick="setMode('rank', this)">랭킹전</button>
+    <button class="btn-style" onclick="setMode('item', this)">아이템전</button>
+    <button class="btn-style" onclick="setMode('custom', this)">커스텀</button>
+</div>
+
+<div id="custom-zone">
+    <div class="setting-row">
+        <span>AI 난이도: <b id="ai-lv-val">5</b></span>
+        <input type="range" id="ai-lv-range" min="1" max="10" value="5" oninput="document.getElementById('ai-lv-val').innerText=this.value">
+    </div>
+    <div class="setting-row">
+        <span>판 사이즈: <b id="board-size-val">15</b></span>
+        <input type="range" id="board-size-range" min="10" max="19" value="15" oninput="document.getElementById('board-size-val').innerText=this.value; init();">
+    </div>
+</div>
+
+<div id="item-zone">
+    <button class="item-btn" onclick="useItem('bomb')">🚀 폭격 (100)</button>
+    <button class="item-btn" onclick="useItem('freeze')">❄️ 동결 (150)</button>
+    <button class="item-btn" onclick="useItem('scan')">👁️ 예지 (80)</button>
+    <button class="item-btn" onclick="useItem('swap')">🔄 역전 (200)</button>
+</div>
+
+<div style="width: 92%; max-width: 500px; display: flex; gap: 8px; margin: 10px 0;">
+    <button class="btn-style" style="flex:1" onclick="toggleModal('shopModal', true)">🏪 프리미엄 상점</button>
+    <button class="btn-style" style="flex:1" onclick="toggleModal('invModal', true)">🎒 인벤토리</button>
+    <button class="btn-style" style="width:50px" onclick="toggleModal('settingModal', true)">⚙</button>
+</div>
+
+<div class="board-container">
+    <div id="turn-txt" style="text-align:center; font-size:0.75rem; color:var(--primary); margin-bottom:6px; font-weight:bold; letter-spacing:2px;">READY</div>
+    <canvas id="gameCanvas"></canvas>
+</div>
+
+<div id="shopModal" class="modal glass">
+    <h2 style="text-align:center; color:var(--gold); margin-bottom:5px;">PREMIUM SHOP</h2>
+    <div id="shop-list" class="modal-grid"></div>
+    <button class="btn-style" style="width:100%; margin-top:20px;" onclick="toggleModal('shopModal', false)">상점 나가기</button>
+</div>
+
+<div id="invModal" class="modal glass">
+    <h2 style="text-align:center; color:var(--primary); margin-bottom:5px;">INVENTORY</h2>
+    <div id="inv-list" class="modal-grid"></div>
+    <button class="btn-style" style="width:100%; margin-top:20px;" onclick="toggleModal('invModal', false)">가방 닫기</button>
+</div>
+
+<div id="settingModal" class="modal glass">
+    <h2 style="text-align:center;">SETTINGS</h2>
+    <div style="display:flex; justify-content:space-between; margin:20px 0;"><span>다크 모드</span><input type="checkbox" id="dark-mode-check" onchange="applySettings()"></div>
+    <div style="display:flex; justify-content:space-between; margin:20px 0;"><span>가이드 라인</span><input type="checkbox" id="guide-check" checked></div>
+    <button class="btn-style" style="width:100%;" onclick="toggleModal('settingModal', false)">저장 및 닫기</button>
+</div>
+
+<div id="overlay" class="overlay"></div>
+<div id="alertModal" class="modal glass" style="text-align:center;">
+    <h2 id="alert-title">MATCH RESULT</h2>
+    <p id="alert-body"></p>
+    <button class="btn-style" style="width:100%; background:var(--primary); color:#000;" onclick="closeAlert()">확인</button>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let board = [], gameOver = false, isProcessing = false;
+    let lv = 1, lp = 0, coinsPerm = 1000, coinsTemp = 0;
+    let currentMode = 'normal', size = 15, cellSize;
+    let isFrozen = false, showScan = false, lastAiMove = null;
+
+    let isPlaced = false;      
+    let placementGames = 0;   
+    let placementWins = 0;    
+
+    const tierConfig = [
+        { name: "UNRANKED", icon: "U", color: "#94a3b8", shadow: "#475569" },
+        { name: "BRONZE", icon: "B", color: "#cd7f32", shadow: "#78350f" },
+        { name: "SILVER", icon: "S", color: "#e2e8f0", shadow: "#64748b" },
+        { name: "GOLD", icon: "G", color: "#fbbf24", shadow: "#b45309" },
+        { name: "PLATINUM", icon: "P", color: "#34d399", shadow: "#065f46" },
+        { name: "DIAMOND", icon: "D", color: "#38bdf8", shadow: "#0369a1" },
+        { name: "MASTER", icon: "M", color: "#f472b6", shadow: "#be185d" }
+    ];
+
+    // --- 스킨 데이터 확장 (총 12종) ---
+    const skins = [
+        { id:'std', name:'클래식 우드', grade:'NORMAL', color:'#e3bc7d', line:'#5d4037', price:0 },
+        { id:'obs', name:'흑요석 전설', grade:'LEGENDARY', color:'#0f172a', line:'#38bdf8', price:2500 },
+        { id:'jade', name:'황실 옥판', grade:'EPIC', color:'#064e3b', line:'#fde047', price:1800 },
+        { id:'snow', name:'만년설 보드', grade:'RARE', color:'#f8fafc', line:'#94a3b8', price:1000 },
+        // 추가 스킨 8종
+        { id:'cyber', name:'네온 펑크', grade:'LEGENDARY', color:'#1e1b4b', line:'#f472b6', price:3000 },
+        { id:'blood', name:'블러드 문', grade:'LEGENDARY', color:'#450a0a', line:'#ef4444', price:2800 },
+        { id:'emerald', name:'에메랄드', grade:'EPIC', color:'#065f46', line:'#34d399', price:1500 },
+        { id:'midnight', name:'심야의 바다', grade:'EPIC', color:'#1e3a8a', line:'#60a5fa', price:1500 },
+        { id:'lavender', name:'라벤더 꿈', grade:'RARE', color:'#4c1d95', line:'#a78bfa', price:900 },
+        { id:'desert', name:'모래 폭풍', grade:'RARE', color:'#78350f', line:'#fbbf24', price:850 },
+        { id:'monochrome', name:'흑백 정적', grade:'NORMAL', color:'#27272a', line:'#a1a1aa', price:300 },
+        { id:'forest', name:'고요한 숲', grade:'NORMAL', color:'#14532d', line:'#4ade80', price:250 }
+    ];
+    let ownedSkins = ['std'];
+    let currentSkin = skins[0];
+
+    function init() {
+        const win = Math.min(window.innerWidth * 0.92, 450);
+        canvas.width = canvas.height = win;
+        if(currentMode === 'custom') {
+            size = parseInt(document.getElementById('board-size-range').value);
+        } else {
+            size = 15;
+        }
+        cellSize = win / size;
+        board = Array.from({ length: size }, () => Array(size).fill(0));
+        gameOver = false; isProcessing = false;
+        isFrozen = false; showScan = false; lastAiMove = null;
+        if(currentMode === 'item') coinsTemp = 100;
+        updateUI();
+        draw();
+    }
+
+    function updateUI() {
+        document.getElementById('lv-txt').innerText = lv;
+        document.getElementById('lp-txt').innerText = lp;
+        document.getElementById('perm-gold').innerText = coinsPerm;
+        document.getElementById('temp-gold').innerText = coinsTemp;
+        document.getElementById('item-coin-ui').style.display = currentMode === 'item' ? 'block' : 'none';
+        document.getElementById('item-zone').style.display = currentMode === 'item' ? 'grid' : 'none';
+        document.getElementById('custom-zone').style.display = currentMode === 'custom' ? 'block' : 'none';
+        let tIdx = 0;
+        if (isPlaced) {
+            tIdx = Math.min(6, Math.max(1, Math.floor(lp / 300) + 1));
+        }
+        const t = tierConfig[tIdx];
+        const iconDiv = document.getElementById('t-icon');
+        iconDiv.style.background = `linear-gradient(135deg, ${t.color}, ${t.shadow})`;
+        iconDiv.querySelector('span').innerText = t.icon;
+        const tNameDisp = document.getElementById('t-name');
+        if (!isPlaced && currentMode === 'rank') {
+            tNameDisp.innerText = `배치고사 (${placementGames}/3)`;
+            tNameDisp.style.color = "#fff";
+        } else {
+            tNameDisp.innerText = isPlaced ? t.name : "UNRANKED";
+            tNameDisp.style.color = t.color;
+        }
+    }
+
+    function end(win) {
+        if(gameOver) return;
+        gameOver = true;
+        let goldGain = (currentMode === 'custom') ? 0 : (win ? 200 : 60);
+        let msg = "";
+        if (currentMode === 'rank') {
+            if (!isPlaced) {
+                placementGames++;
+                if (win) placementWins++;
+                if (placementGames >= 3) {
+                    isPlaced = true;
+                    lp = Math.max(100, placementWins * 250);
+                    msg = `배치 완료! 브론즈 3 단계로 배정되었습니다.`;
+                } else {
+                    msg = `배치고사 진행 중... (${placementGames}/3)`;
+                }
+            } else {
+                let lpChange = win ? 30 : -20;
+                lp = Math.max(0, lp + lpChange);
+                msg = `LP가 ${lpChange >= 0 ? '+' : ''}${lpChange} 변동되었습니다.`;
+            }
+        } else if (currentMode === 'custom') {
+            msg = "커스텀 경기 종료 (보상 없음)";
+        }
+        coinsPerm += goldGain;
+        document.getElementById('alertModal').style.display = 'block';
+        document.getElementById('overlay').style.display = 'block';
+        document.getElementById('alert-body').innerHTML = `
+            <div style="font-size:1.5rem; margin-bottom:10px;">${win ? '🏆 VICTORY' : '💀 DEFEAT'}</div>
+            <div style="color:var(--gold);">💎 +${goldGain} Gold</div>
+            <div style="font-size:0.9rem; margin-top:10px; color:var(--primary);">${msg}</div>
+        `;
+        updateUI();
+    }
+
+    function draw() {
+        let grad = ctx.createRadialGradient(canvas.width/2, canvas.height/2, 0, canvas.width/2, canvas.height/2, canvas.width);
+        grad.addColorStop(0, currentSkin.color);
+        grad.addColorStop(1, adjustColor(currentSkin.color, -20));
+        ctx.fillStyle = grad; ctx.fillRect(0,0,canvas.width, canvas.height);
+        ctx.strokeStyle = currentSkin.line; ctx.lineWidth = 1; ctx.globalAlpha = 0.5;
+        for (let i = 0; i < size; i++) {
+            ctx.beginPath(); ctx.moveTo(cellSize/2, cellSize/2 + i*cellSize); ctx.lineTo(canvas.width-cellSize/2, cellSize/2 + i*cellSize); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cellSize/2 + i*cellSize, cellSize/2); ctx.lineTo(cellSize/2 + i*cellSize, canvas.height-cellSize/2); ctx.stroke();
+        }
+        ctx.globalAlpha = 1.0;
+        for(let r=0; r<size; r++) for(let c=0; c<size; c++) if(board[r][c]) drawStone(r, c, board[r][c]);
+    }
+
+    function drawStone(r, c, t) {
+        const x = cellSize/2 + c*cellSize, y = cellSize/2 + r*cellSize;
+        ctx.beginPath(); ctx.arc(x, y, cellSize/2.4, 0, Math.PI*2);
+        let g = ctx.createRadialGradient(x-cellSize/6, y-cellSize/6, cellSize/10, x, y, cellSize/2.4);
+        if(t === 1) { g.addColorStop(0, "#555"); g.addColorStop(1, "#000"); }
+        else { g.addColorStop(0, "#fff"); g.addColorStop(1, "#bbb"); }
+        ctx.fillStyle = g; ctx.fill();
+    }
+
+    canvas.addEventListener('click', (e) => {
+        if(gameOver || isProcessing) return;
+        const rect = canvas.getBoundingClientRect();
+        const c = Math.floor((e.clientX - rect.left) / cellSize);
+        const r = Math.floor((e.clientY - rect.top) / cellSize);
+        if(board[r]?.[c] === 0) {
+            isProcessing = true; board[r][c] = 1; draw();
+            if(checkWin(r,c,1)) { end(true); return; }
+            document.getElementById('turn-txt').innerText = "AI THINKING...";
+            setTimeout(aiMove, 600);
+        }
+    });
+
+    function aiMove() {
+        if(gameOver) return;
+        let aiLv = 5;
+        if(currentMode === 'rank') aiLv = Math.min(10, Math.floor(lp/300) + 4);
+        else if(currentMode === 'custom') aiLv = parseInt(document.getElementById('ai-lv-range').value);
+        let best = -Infinity, move = null;
+        for(let r=0; r<size; r++) for(let c=0; c<size; c++) {
+            if(board[r][c] === 0) {
+                let s = evalScore(r, c, 2) + evalScore(r, c, 1) * (aiLv / 5);
+                if(s > best) { best = s; move = {r,c}; }
+            }
+        }
+        if(move) {
+            board[move.r][move.c] = 2; lastAiMove = move; draw();
+            if(checkWin(move.r, move.c, 2)) end(false);
+            else { isProcessing = false; document.getElementById('turn-txt').innerText = "YOUR TURN"; }
+        }
+    }
+
+    function evalScore(r, c, t) {
+        let s = 0;
+        [[1,0],[0,1],[1,1],[1,-1]].forEach(([dr, dc]) => {
+            let cnt = 1, open = 0;
+            for(let i=1; i<5; i++) if(board[r+dr*i]?.[c+dc*i] === t) cnt++; else { if(board[r+dr*i]?.[c+dc*i] === 0) open++; break; }
+            for(let i=1; i<5; i++) if(board[r-dr*i]?.[c-dc*i] === t) cnt++; else { if(board[r-dr*i]?.[c-dc*i] === 0) open++; break; }
+            if(cnt >= 5) s += 10000; 
+            else if(cnt === 4) s += open > 0 ? 2000 : 500; 
+            else if(cnt === 3) s += open > 1 ? 500 : 100;
+        });
+        return s;
+    }
+
+    function checkWin(r, c, t) {
+        return [[1,0],[0,1],[1,1],[1,-1]].some(([dr, dc]) => {
+            let cnt = 1;
+            for(let i=1; i<5; i++) if(board[r+dr*i]?.[c+dc*i] === t) cnt++; else break;
+            for(let i=1; i<5; i++) if(board[r-dr*i]?.[c-dc*i] === t) cnt++; else break;
+            return cnt >= 5;
+        });
+    }
+
+    function setMode(m, btn) {
+        currentMode = m;
+        document.querySelectorAll('.nav-grid .btn-style').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        init();
+    }
+
+    function renderShop() {
+        const list = document.getElementById('shop-list'); list.innerHTML = '';
+        skins.forEach(s => {
+            if(ownedSkins.includes(s.id)) return;
+            const div = document.createElement('div'); div.className = `skin-card`;
+            div.innerHTML = `<span class="grade-tag tag-${s.grade.toLowerCase()}">${s.grade}</span><div class="skin-preview" style="background:${s.color}; border-color:${s.line}"></div><div style="font-size:0.8rem; font-weight:bold;">${s.name}</div><button class="btn-style" style="width:100%; margin-top:5px; background:var(--gold); color:#000;" onclick="buySkin('${s.id}')">💎 ${s.price}</button>`;
+            list.appendChild(div);
+        });
+    }
+
+    function renderInv() {
+        const list = document.getElementById('inv-list'); list.innerHTML = '';
+        ownedSkins.forEach(id => {
+            const s = skins.find(x => x.id === id); const isEq = currentSkin.id === id;
+            const div = document.createElement('div'); div.className = `skin-card`;
+            div.innerHTML = `<span class="grade-tag tag-${s.grade.toLowerCase()}">${s.grade}</span><div class="skin-preview" style="background:${s.color}; border-color:${s.line}"></div><div style="font-size:0.8rem; font-weight:bold;">${s.name}</div><button class="btn-style" style="width:100%; margin-top:5px; ${isEq ? 'background:var(--primary); color:#000;' : ''}" ${isEq?'disabled':`onclick="equip('${id}')"`}>${isEq ? '장착 중' : '사용'}</button>`;
+            list.appendChild(div);
+        });
+    }
+
+    function buySkin(id) { const s = skins.find(x => x.id === id); if(coinsPerm >= s.price) { coinsPerm -= s.price; ownedSkins.push(id); renderShop(); updateUI(); } else alert("다이아 부족!"); }
+    function equip(id) { currentSkin = skins.find(x => x.id === id); renderInv(); draw(); }
+    function toggleModal(id, show) { document.getElementById(id).style.display = show ? 'block' : 'none'; document.getElementById('overlay').style.display = show ? 'block' : 'none'; if(show && id === 'shopModal') renderShop(); if(show && id === 'invModal') renderInv(); }
+    function closeAlert() { document.getElementById('alertModal').style.display = 'none'; document.getElementById('overlay').style.display = 'none'; init(); }
+    function applySettings() { document.body.classList.toggle('dark-mode', document.getElementById('dark-mode-check').checked); }
+    function adjustColor(col, amt) { let usePound = false; if (col[0] == "#") { col = col.slice(1); usePound = true; } let num = parseInt(col, 16); let r = (num >> 16) + amt; if (r > 255) r = 255; else if (r < 0) r = 0; let b = ((num >> 8) & 0x00FF) + amt; if (b > 255) b = 255; else if (b < 0) b = 0; let g = (num & 0x0000FF) + amt; if (g > 255) g = 255; else if (g < 0) g = 0; return (usePound ? "#" : "") + (Math.max(0, g) | (Math.max(0, b) << 8) | (Math.max(0, r) << 16)).toString(16); }
+
+    window.onload = init;
+</script>
+</body>
+</html>
